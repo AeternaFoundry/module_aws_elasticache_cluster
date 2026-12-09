@@ -38,37 +38,41 @@ Optional:
         - destination_type (required)
         - log_format (required)
         - log_type (required)
+    - timeouts (block):
+        - create (optional)
+        - delete (optional)
+        - update (optional)
 EOT
 
   type = map(object({
     cluster_id                   = string
-    tags                         = optional(map(string))
-    subnet_group_name            = optional(string)
-    snapshot_window              = optional(string)
-    snapshot_retention_limit     = optional(number)
-    snapshot_name                = optional(string)
-    snapshot_arns                = optional(list(string))
-    security_group_ids           = optional(set(string))
-    replication_group_id         = optional(string)
-    region                       = optional(string)
-    preferred_outpost_arn        = optional(string)
-    preferred_availability_zones = optional(list(string))
-    port                         = optional(number)
-    parameter_group_name         = optional(string)
-    outpost_mode                 = optional(string)
-    num_cache_nodes              = optional(number)
-    notification_topic_arn       = optional(string)
-    node_type                    = optional(string)
-    network_type                 = optional(string)
-    maintenance_window           = optional(string)
-    ip_discovery                 = optional(string)
-    final_snapshot_identifier    = optional(string)
-    engine_version               = optional(string)
-    engine                       = optional(string)
-    az_mode                      = optional(string)
-    availability_zone            = optional(string)
-    auto_minor_version_upgrade   = optional(string)
     apply_immediately            = optional(bool)
+    auto_minor_version_upgrade   = optional(string)
+    availability_zone            = optional(string)
+    az_mode                      = optional(string)
+    engine                       = optional(string)
+    engine_version               = optional(string)
+    final_snapshot_identifier    = optional(string)
+    ip_discovery                 = optional(string)
+    maintenance_window           = optional(string)
+    network_type                 = optional(string)
+    node_type                    = optional(string)
+    notification_topic_arn       = optional(string)
+    num_cache_nodes              = optional(number)
+    outpost_mode                 = optional(string)
+    parameter_group_name         = optional(string)
+    port                         = optional(number)
+    preferred_availability_zones = optional(list(string))
+    preferred_outpost_arn        = optional(string)
+    region                       = optional(string)
+    replication_group_id         = optional(string)
+    security_group_ids           = optional(set(string))
+    snapshot_arns                = optional(list(string))
+    snapshot_name                = optional(string)
+    snapshot_retention_limit     = optional(number)
+    snapshot_window              = optional(string)
+    subnet_group_name            = optional(string)
+    tags                         = optional(map(string))
     tags_all                     = optional(map(string))
     transit_encryption_enabled   = optional(bool)
     log_delivery_configuration = optional(list(object({
@@ -77,6 +81,11 @@ EOT
       log_format       = string
       log_type         = string
     })))
+    timeouts = optional(object({
+      create = optional(string)
+      delete = optional(string)
+      update = optional(string)
+    }))
   }))
   validation {
     condition = alltrue([
@@ -89,11 +98,27 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.elasticache_clusters : (
+        (length(v.cluster_id) >= 1 && length(v.cluster_id) <= 50) && (can(regex("^[0-9a-z-]+$", v.cluster_id))) && (can(regex("^[a-z]", v.cluster_id))) && (!can(regex("--", v.cluster_id))) && (!can(regex("-$", v.cluster_id)))
+      )
+    ])
+    error_message = "all of: must be between 1 and 50 characters; must contain only lowercase alphanumeric characters and hyphens; must begin with a lowercase letter; cannot contain two consecutive hyphens; cannot end with a hyphen"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.elasticache_clusters : (
+        v.snapshot_arns == null || (alltrue([for x in v.snapshot_arns : (!strcontains(x, ","))]))
+      )
+    ])
+    error_message = "all of: must not contain any of: , (1 further check(s) enforced by the provider, not mirrored here)"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.elasticache_clusters : (
         v.snapshot_retention_limit == null || (v.snapshot_retention_limit <= 35)
       )
     ])
     error_message = "must be at most 35"
   }
-  # Note: 15 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
+  # Note: 13 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
